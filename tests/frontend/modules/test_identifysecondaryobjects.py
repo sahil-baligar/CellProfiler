@@ -1298,3 +1298,39 @@ def test_relationships_missing():
             assert result[R_SECOND_IMAGE_NUMBER][i] == 1
             assert result[R_FIRST_OBJECT_NUMBER][i] == first_object_number
             assert result[R_SECOND_OBJECT_NUMBER][i] == second_object_number
+
+
+def test_discard_edge_of_mask():
+    """
+    With a masked image, objects touching the edge of the mask are discarded
+    even if they do not touch the edge of the image (issue #4872)
+    """
+    img = numpy.zeros((30, 30))
+    labels = numpy.zeros((30, 30), int)
+    # object 1 sits in the middle, object 2 reaches the top of the mask
+    labels[13:17, 13:17] = 1
+    img[11:19, 11:19] = 0.5
+    labels[7:9, 7:9] = 2
+    img[5:11, 5:11] = 0.5
+    mask = numpy.zeros((30, 30), bool)
+    mask[5:25, 5:25] = True
+
+    for use_mask in (False, True):
+        workspace, module = make_workspace(img, labels)
+        if use_mask:
+            workspace.image_set.get_image(IMAGE_NAME).mask = mask
+        module.method.value = SecondaryObjectMethod.PROPAGATION.value
+        module.threshold.threshold_scope.value = (
+            cellprofiler.modules.threshold.TS_GLOBAL
+        )
+        module.threshold.global_operation.value = (
+            cellprofiler.modules.threshold.TM_MANUAL
+        )
+        module.threshold.manual_threshold.value = 0.25
+        module.wants_discard_edge.value = True
+        module.wants_discard_primary.value = False
+        module.run(workspace)
+        objects_out = workspace.object_set.get_objects(OUTPUT_OBJECTS_NAME)
+        kept = set(numpy.unique(objects_out.segmented)) - {0}
+        # only the object at the mask edge goes
+        assert kept == ({1} if use_mask else {1, 2})

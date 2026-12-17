@@ -338,6 +338,11 @@ Select *{YES:s}* to discard secondary objects that touch the image
 border. Select *{NO:s}* to retain objects regardless of whether they
 touch the image edge or not.
 
+If the input image has a mask (for example, it was cropped or masked
+by an earlier module), the edge of the mask counts as the border. Objects
+that touch the edge of the masked region are discarded too, even if
+they do not reach the edge of the image itself.
+
 Note: the objects are discarded with respect to downstream measurement
 modules, but they are retained in memory as “Unedited objects”; this
 allows them to be considered in downstream modules that modify the
